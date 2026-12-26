@@ -9,6 +9,10 @@ service:
   type: ClusterIP
   port: 8070
 env:
+  - name: AUTH0_DOMAIN
+    value: "dev-kk4lbk0lmlpz4tv5.us.auth0.com"
+  - name: AUTH0_AUDIENCE
+    value: "https://car-rental-api"
   - name: PORT
     value: "8070"
   - name: POSTGRES_PASSWORD
@@ -18,3 +22,4 @@ env:
         key: password
   - name: ConnectionStrings__Default
     value: "Host=postgres;Port=5432;Database=cars;Username=program;Password=$(POSTGRES_PASSWORD)"
+
