@@ -1,4 +1,4 @@
-﻿name: GitHub Classroom Workflow
+name: GitHub Classroom Workflow
 
 on:
   push:
@@ -247,6 +247,47 @@ jobs:
           echo "Gateway health check failed"
           exit 1
 
+      - name: Prepare Postman environment
+        if: github.ref == 'refs/heads/master' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        env:
+          AUTH0_USERNAME: ${{ secrets.AUTH0_USERNAME }}
+          AUTH0_PASSWORD: ${{ secrets.AUTH0_PASSWORD }}
+          AUTH0_CLIENT_ID: ${{ secrets.AUTH0_CLIENT_ID }}
+          AUTH0_CLIENT_SECRET: ${{ secrets.AUTH0_CLIENT_SECRET }}
+        run: |
+          set -euo pipefail
+
+          test -n "$AUTH0_USERNAME"
+          test -n "$AUTH0_PASSWORD"
+          test -n "$AUTH0_CLIENT_ID"
+          test -n "$AUTH0_CLIENT_SECRET"
+
+          jq \
+            --arg serviceUrl "http://car-rental.local" \
+            --arg identityProviderUrl "https://dev-kk4lbk0lmlpz4tv5.us.auth0.com" \
+            --arg username "$AUTH0_USERNAME" \
+            --arg password "$AUTH0_PASSWORD" \
+            --arg clientId "$AUTH0_CLIENT_ID" \
+            --arg clientSecret "$AUTH0_CLIENT_SECRET" \
+            '
+            .values |= map(
+              if .key == "serviceUrl" then .value = $serviceUrl
+              elif .key == "identityProviderUrl" then .value = $identityProviderUrl
+              elif .key == "username" then .value = $username
+              elif .key == "password" then .value = $password
+              elif .key == "clientId" then .value = $clientId
+              elif .key == "clientSecret" then .value = $clientSecret
+              else .
+              end
+              | .enabled = true
+            )
+            ' \
+            v3/postman/environment.json \
+            > postman-environment.json
+
+          chmod 600 postman-environment.json
+          echo "Postman environment prepared"
+          
       - name: Autograding
         if: github.ref == 'refs/heads/master' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         uses: education/autograding@v1
