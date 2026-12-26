@@ -1,3 +1,4 @@
+﻿using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using Gateway.Contracts;
 using Gateway.Services;
@@ -15,6 +16,13 @@ public class GatewayController : ControllerBase
         _orchestrator = orchestrator;
     }
 
+    private string GetSubject()
+    {
+        return User.FindFirst("sub")?.Value
+            ?? User.FindFirst(ClaimTypes.NameIdentifier)?.Value
+            ?? throw new UnauthorizedAccessException("JWT subject is missing");
+    }
+
     [HttpGet("cars")]
     public async Task<ActionResult<PaginationResponse>> GetCars(
         [FromQuery] int page = 0,
@@ -25,19 +33,17 @@ public class GatewayController : ControllerBase
     }
 
     [HttpGet("rental")]
-    public async Task<ActionResult<IReadOnlyList<RentalResponse>>> GetRentals([FromHeader(Name = "X-User-Name")] string username)
+    public async Task<ActionResult<IReadOnlyList<RentalResponse>>> GetRentals()
     {
-        return Ok(await _orchestrator.GetRentalsAsync(username));
+        return Ok(await _orchestrator.GetRentalsAsync(GetSubject()));
     }
 
     [HttpGet("rental/{rentalUid}")]
-    public async Task<ActionResult<RentalResponse>> GetRental(
-        [FromHeader(Name = "X-User-Name")] string username,
-        Guid rentalUid)
+    public async Task<ActionResult<RentalResponse>> GetRental(Guid rentalUid)
     {
         try
         {
-            return Ok(await _orchestrator.GetRentalAsync(username, rentalUid));
+            return Ok(await _orchestrator.GetRentalAsync(GetSubject(), rentalUid));
         }
         catch (RentalNotFoundException)
         {
@@ -47,20 +53,17 @@ public class GatewayController : ControllerBase
 
     [HttpPost("rental")]
     public async Task<ActionResult<CreateRentalResponse>> CreateRental(
-        [FromHeader(Name = "X-User-Name")] string username,
         CreateRentalRequest request)
     {
-        return Ok(await _orchestrator.CreateRentalAsync(username, request));
+        return Ok(await _orchestrator.CreateRentalAsync(GetSubject(), request));
     }
 
     [HttpPost("rental/{rentalUid}/finish")]
-    public async Task<IActionResult> FinishRental(
-        [FromHeader(Name = "X-User-Name")] string username,
-        Guid rentalUid)
+    public async Task<IActionResult> FinishRental(Guid rentalUid)
     {
         try
         {
-            await _orchestrator.FinishRentalAsync(username, rentalUid);
+            await _orchestrator.FinishRentalAsync(GetSubject(), rentalUid);
             return NoContent();
         }
         catch (RentalNotFoundException)
@@ -70,13 +73,11 @@ public class GatewayController : ControllerBase
     }
 
     [HttpDelete("rental/{rentalUid}")]
-    public async Task<IActionResult> CancelRental(
-        [FromHeader(Name = "X-User-Name")] string username,
-        Guid rentalUid)
+    public async Task<IActionResult> CancelRental(Guid rentalUid)
     {
         try
         {
-            await _orchestrator.CancelRentalAsync(username, rentalUid);
+            await _orchestrator.CancelRentalAsync(GetSubject(), rentalUid);
             return NoContent();
         }
         catch (RentalNotFoundException)

@@ -93,7 +93,7 @@ public class GatewayOrchestrator
 
     public async Task<IReadOnlyList<RentalResponse>> GetRentalsAsync(string username)
     {
-        var response = await _rentalClient.GetAsync($"/api/v1/rental?username={Uri.EscapeDataString(username)}");
+        var response = await _rentalClient.GetAsync("/api/v1/rental");
         response.EnsureSuccessStatusCode();
         var rentals = (await response.Content.ReadFromJsonAsync<List<RentalInternal>>(JsonOptions)) ?? new List<RentalInternal>();
 

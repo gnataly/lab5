@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using RentalService.Contracts;
@@ -20,15 +21,20 @@ public class RentalsController : ControllerBase
         _db = db;
     }
 
+    private string GetSubject()
+    {
+        return User.FindFirst("sub")?.Value
+            ?? User.FindFirst(ClaimTypes.NameIdentifier)?.Value
+            ?? throw new UnauthorizedAccessException("JWT subject is missing");
+    }
+
     [HttpPost]
     public async Task<ActionResult<RentalResponse>> Create(CreateRentalRequest request)
     {
-        // Даты приходят в формате "yyyy-MM-dd"; трактуем их как UTC, чтобы
-        // offset был 0 и Npgsql записал значение в timestamp with time zone.
         var rental = new Rental
         {
             RentalUid = Guid.NewGuid(),
-            Username = request.Username,
+            Username = GetSubject(),
             PaymentUid = request.PaymentUid,
             CarUid = request.CarUid,
             DateFrom = ParseDate(request.DateFrom),
@@ -43,10 +49,12 @@ public class RentalsController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<ActionResult<IReadOnlyList<RentalResponse>>> GetByUsername([FromQuery] string username)
+    public async Task<ActionResult<IReadOnlyList<RentalResponse>>> GetByUsername()
     {
+        var subject = GetSubject();
+
         var rentals = await _db.Rentals.AsNoTracking()
-            .Where(r => r.Username == username)
+            .Where(r => r.Username == subject)
             .OrderBy(r => r.Id)
             .Select(r => ToResponse(r))
             .ToListAsync();
@@ -57,7 +65,11 @@ public class RentalsController : ControllerBase
     [HttpGet("{rentalUid}")]
     public async Task<ActionResult<RentalResponse>> Get(Guid rentalUid)
     {
-        var rental = await _db.Rentals.AsNoTracking().FirstOrDefaultAsync(r => r.RentalUid == rentalUid);
+        var rental = await _db.Rentals.AsNoTracking()
+            .FirstOrDefaultAsync(r =>
+                r.RentalUid == rentalUid &&
+                r.Username == GetSubject());
+
         if (rental is null)
         {
             return NotFound(new { message = "Rental not found" });
@@ -69,7 +81,10 @@ public class RentalsController : ControllerBase
     [HttpPost("{rentalUid}/finish")]
     public async Task<ActionResult<RentalResponse>> Finish(Guid rentalUid)
     {
-        var rental = await _db.Rentals.FirstOrDefaultAsync(r => r.RentalUid == rentalUid);
+        var rental = await _db.Rentals.FirstOrDefaultAsync(r =>
+            r.RentalUid == rentalUid &&
+            r.Username == GetSubject());
+
         if (rental is null)
         {
             return NotFound(new { message = "Rental not found" });
@@ -84,7 +99,10 @@ public class RentalsController : ControllerBase
     [HttpPost("{rentalUid}/cancel")]
     public async Task<ActionResult<RentalResponse>> Cancel(Guid rentalUid)
     {
-        var rental = await _db.Rentals.FirstOrDefaultAsync(r => r.RentalUid == rentalUid);
+        var rental = await _db.Rentals.FirstOrDefaultAsync(r =>
+            r.RentalUid == rentalUid &&
+            r.Username == GetSubject());
+
         if (rental is null)
         {
             return NotFound(new { message = "Rental not found" });
@@ -106,5 +124,8 @@ public class RentalsController : ControllerBase
         r.Status);
 
     private static DateTimeOffset ParseDate(string value) =>
-        DateTimeOffset.Parse(value, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal);
+        DateTimeOffset.Parse(
+            value,
+            CultureInfo.InvariantCulture,
+            DateTimeStyles.AssumeUniversal);
 }

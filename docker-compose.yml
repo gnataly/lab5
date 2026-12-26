@@ -1,4 +1,4 @@
-version: "3"
+﻿version: "3"
 services:
   postgres:
     image: library/postgres:13
@@ -23,6 +23,8 @@ services:
     depends_on:
       - postgres
     environment:
+      AUTH0_DOMAIN: "dev-kk4lbk0lmlpz4tv5.us.auth0.com"
+      AUTH0_AUDIENCE: "https://car-rental-api"
       PORT: "8070"
       ConnectionStrings__Default: "Host=postgres;Port=5432;Database=cars;Username=program;Password=test"
     ports:
@@ -37,6 +39,8 @@ services:
     depends_on:
       - postgres
     environment:
+      AUTH0_DOMAIN: "dev-kk4lbk0lmlpz4tv5.us.auth0.com"
+      AUTH0_AUDIENCE: "https://car-rental-api"
       PORT: "8060"
       ConnectionStrings__Default: "Host=postgres;Port=5432;Database=rentals;Username=program;Password=test"
     ports:
@@ -51,6 +55,8 @@ services:
     depends_on:
       - postgres
     environment:
+      AUTH0_DOMAIN: "dev-kk4lbk0lmlpz4tv5.us.auth0.com"
+      AUTH0_AUDIENCE: "https://car-rental-api"
       PORT: "8050"
       ConnectionStrings__Default: "Host=postgres;Port=5432;Database=payments;Username=program;Password=test"
     ports:
@@ -67,6 +73,8 @@ services:
       - rental
       - payment
     environment:
+      AUTH0_DOMAIN: "dev-kk4lbk0lmlpz4tv5.us.auth0.com"
+      AUTH0_AUDIENCE: "https://car-rental-api"
       PORT: "8080"
       CARS_SERVICE_URL: "http://cars:8070"
       RENTAL_SERVICE_URL: "http://rental:8060"
@@ -76,3 +84,4 @@ services:
 
 volumes:
   db-data:
+
